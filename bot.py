@@ -1017,7 +1017,8 @@ async def on_message(message: discord.Message):
         try:
             await message.add_reaction(trash_emoji)
         except:
-            print("Couldn't add emoji to own message :/")
+            # Message was deleted, don't need to inform about that.
+            # print("Couldn't add emoji to own message :/")
             pass
         return
 
@@ -1033,7 +1034,8 @@ async def on_message(message: discord.Message):
         return
 
     for word in message_lowsplit:
-        if word.startswith('u') and word.endswith('h') and 'o' in word and not re.search('[a-gi-np-tv-z]', word):
+        # 01-Aug-26 - Added "0-9" to fix messages with numbers between.
+        if word.startswith('u') and word.endswith('h') and 'o' in word and not re.search('[a-gi-np-tv-z0-9]', word):
             await message.add_reaction('😭')
             return  # Exit immediately after adding reaction
 
@@ -1054,7 +1056,7 @@ async def on_message(message: discord.Message):
     if links:
         #tiktok_alt = "https://vxtiktok.com" # GoyTok put in a legal demand against dylanpdx, the maintainer of vxtiktok.
         #instagram_alt = "https://www.instagramez.com" # Seems to be broken | Apparently works as of June 19th, 2025? | It does not, don't believe them.
-        reddit_alt = "https://www.redditez.com"
+        #reddit_alt = "https://www.redditez.com" # Broken
         pixiv_alt = "https://phixiv.net"
         youtube_alt = "https://youtube.com/watch?v="
         bilibili_alt = "https://www.bilibiliez.com"
@@ -1118,8 +1120,8 @@ async def on_message(message: discord.Message):
             "https://www.youtube.com/shorts/": youtube_alt,
             "https://youtu.be/": youtube_alt,
             "https://www.youtu.be/": youtube_alt,
-            "https://reddit.com/": reddit_alt,
-            "https://www.reddit.com/": reddit_alt,
+            #"https://reddit.com/": reddit_alt,
+            #"https://www.reddit.com/": reddit_alt,
             "https://bilibili.com/": bilibili_alt,
             "https://www.bilibili.com/": bilibili_alt
         }
@@ -1492,6 +1494,10 @@ async def doom(interaction: discord.Interaction):
 #
 # guild_id here is the actual guild ID.
 # ^^^ Done! ^^^
+#
+# CLEAR THE QUEUE regularly. Perhaps run a check in a free thread, which checks if it is in a VC in any
+# of its servers, then clear that Server's queue?
+#
 
 class AloneInVoiceChatException(Exception): ...
 class NotInVoiceChatException(Exception): ...
