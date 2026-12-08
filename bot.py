@@ -724,11 +724,9 @@ async def gel(
     else:
         urlSafePre = ""
         try:
-            print(tags)
             await interaction.response.defer()
             ctxtags3 = tags.replace(", ", "+")
             ctxtags2 = ctxtags3.replace(" ", "_")
-            print(ctxtags2)
             if nsfw == 'safe':  # Safe only
                 urlSafePre = "https://gelbooru.com/index.php?page=dapi&s=post&q=index&tags=" + ctxtags2 + "+-transgender+-transgender_flag+-transgender_colors+-transsexual+-rating:questionable+-rating:explicit"
             elif nsfw == 'safe and questionable':  # All except explicit
@@ -817,11 +815,9 @@ async def rule34xxx(
         pass
     
     #try:
-    print(tags)
     await interaction.response.defer()
     ctxtags3 = tags.replace(", ", "+")
     ctxtags2 = ctxtags3.replace(" ", "_")
-    print(ctxtags2)
     r34xxx_url_pre = 'https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&tags=' + ctxtags2
     
     #Gender Tags
@@ -901,16 +897,14 @@ async def bleach(interaction: discord.Interaction, tags: str, nsfw: Literal['saf
     else:
         urlSafePreBleach = ""
         try:
-            print(tags)
             await interaction.response.defer()
             ctxtags6 = tags.replace(", ", "+")
             ctxtags7 = ctxtags6.replace(" ", "_")
-            print(ctxtags7)
             if nsfw == 'safe':  # Safe only
                 urlSafePreBleach = "https://bleachbooru.org/post.xml?limit=100?tags=" + ctxtags7 + "+-sex+-nipples+-penis+-vaginal_penetration+rating%3As"
             elif nsfw == 'questionable and safe (high filter)':
                 urlSafePreBleach = "https://bleachbooru.org/post.xml?limit=100?tags=" + ctxtags7 + "+-sex+-nipples+-penis+-vaginal_penetration+-rating%3Aexplicit"
-            elif nsfw == 'questionable and safe (high filter)':
+            elif nsfw == 'questionable and safe (low filter)':
                 urlSafePreBleach = "https://bleachbooru.org/post.xml?limit=100?tags=" + ctxtags7 + "+-rating%3Aexplicit"
             elif nsfw == 'all':
                 urlSafePreBleach = "https://bleachbooru.org/post.xml?limit=100?tags=" + ctxtags7
@@ -927,11 +921,9 @@ async def bleach(interaction: discord.Interaction, tags: str, nsfw: Literal['saf
                 bleach_file_urls.append(post.attrs["file_url"])
                 bleach_file_urls_length += 1
                 source.append(post.attrs["id"])
-            print("I arrived at line 363")
             the_url_num = random.randint(0, bleach_file_urls_length - 1)
             the_url = "https://bleachbooru.org" + bleach_file_urls[the_url_num]
             await interaction.followup.send(the_url + f"\nTags recorded: `{tags}`\nUser searched for: `{nsfw}`  |  ID: `{source[the_url_num]}`\nFound {bleach_file_urls_length - 1} other entries (Max. 39 others).")
-            print("I arrived at line 367")
             print(
                 f"Someone has searched for \"{tags}\"\nThis has resulted in the bot sending this link: [ {urlSafePreBleach} ]\nThe ID of the post is `{source[the_url_num]}`\n"
                 f"This is the link sent: -# {the_url} #-")
@@ -1366,10 +1358,7 @@ class WebmConverter(commands.Cog):
                         to_send.append(discord.File(video_file_path))
                 else:
                     # When 10 files are queued up, send them as a batch
-            
-                    print("Sending mp4s...")
                     await channel_obj.send(files=to_send)  # Actually send the files to the Discord channel
-                    print("Sent!")
             
                     # After sending, clear the sending queue
                     to_send.clear()
@@ -1378,16 +1367,13 @@ class WebmConverter(commands.Cog):
                     for i in to_delete:
                         if os.path.exists(i):
                             os.remove(i)
-                            print(f"Successfully deleted {i}")
                     # After deletion, clear the deletion queue
                     to_delete.clear()
             
             # After the loop is finished, there might still be some files left (less than 10)
             # Handle any remaining files
             if to_send:
-                print("Sending remaining mp4s...")
                 await channel_obj.send(files=to_send)  # Send the remaining files
-                print("Sent remaining!")
             
                 # Clear the sending queue
                 to_send.clear()
@@ -1396,7 +1382,6 @@ class WebmConverter(commands.Cog):
                 for i in to_delete:
                     if os.path.exists(i):
                         os.remove(i)
-                        print(f"Successfully deleted {i}")
                 # Clear the deletion queue
                 to_delete.clear()
 
@@ -2186,7 +2171,6 @@ async def rr_play(interaction : discord.Interaction):
                 await interaction.edit_original_response(content = 'Hey, doofus, you\'re not in a voice channel! Join one first and *ten* ask me to play something!')
             mp3 = random.choice(mp3_path)
             try:
-                print("Arrived here 1")
                 audiofile = eyed3.load(mp3)
                 try:
                     audTitle = audiofile.tag.title
@@ -2283,7 +2267,6 @@ def waifugame_get_data(link : str) -> dict:
     if match:
         image_id = match.group(1)
         new_url = f"https://gelbooru.com/index.php?page=dapi&s=post&q=index&id={image_id}"
-        print(f"New URL: {new_url}")
     else:
         print("ID not found in the URL.")
         return None
@@ -2306,9 +2289,6 @@ def waifugame_get_data(link : str) -> dict:
 
     # Convert it to a dictionary
     post_dict = {child.tag: child.text.strip() if child.text else "" for child in post}
-
-    # Print the resulting dictionary
-    print(post_dict)
 
     return post_dict
 
@@ -2795,7 +2775,7 @@ async def test_error(interaction: discord.Interaction):
 
 async def print_latency(client):
     while True:
-        print(f"Current ping: {(client.latency * 100):.3f}")
+        print(f"Current ping: {(client.latency * 1000):.3f}")
         await asyncio.sleep(ping_delay)
 
 
