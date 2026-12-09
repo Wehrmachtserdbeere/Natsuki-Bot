@@ -32,7 +32,7 @@ config/            # link_mappings.json, settings.yaml — all paths & secrets v
 | 5 | Edgy content | `doompilled` removed. Twitter embedder config + commands rewritten neutrally. |
 | 6 | Blacklist | Migrated to cached atomic JSON store; decorator-based checks; add/remove stays True Natsukian-only. |
 | 7 | Link rewriting | Own cog, config-driven mappings, admin-gated `/links` management commands. |
-| 8 | Extras | `neet_ai` → fun cog (rate-limited). `embedtest`/`test_error` → owner-gated testing cog. `waifugame_id_grabber` removed for now. Startup/presence redesigned (see core_suggestions.md). |
+| 8 | Extras | `neet_ai` → fun cog (fake AI with hardcoded responses). `embedtest`/`test_error` → owner-gated testing cog. `waifugame_id_grabber` removed for now. Startup/presence redesigned (see core_suggestions.md). |
 
 ## Global removal list
 - Local media commands + RR variants (hard-coded Linux paths, replaced by booru cogs)
@@ -46,6 +46,7 @@ config/            # link_mappings.json, settings.yaml — all paths & secrets v
 must never be listed in requirements.txt (the old file did). Secrets live in `.env`, gitignored.
 
 ## Detail documents
+- `docs/DEV_TASKS.md` — supplementary tasks that are to be done first, unless explicitly specified otherwise
 - `docs/ROADMAP.md` — phase plan & status
 - `docs/music_section.md` — music overhaul proposals (user has annotated)
 - `docs/core_suggestions.md` · `fun_suggestions.md` · `booru_suggestions.md`

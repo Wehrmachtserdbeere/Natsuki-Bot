@@ -9,7 +9,6 @@ update `ROADMAP.md` when a task is finished.
 ## Environment
 - Dev OS: Windows 11. Must also run on Termux (Linux/Android).
 - Python 3.14.2, discord.py 2.7.1, ffmpeg 8.0.1, yt-dlp 2026.12.6 (pip)
-- Use the local `.\.venv\Scripts\python.exe` instead of only `py`.
 - Use discord.py 2.x APIs only (async `setup`, `await bot.load_extension`,
   app commands/slash commands). Never use 1.x patterns.
 - If unsure an API exists in the pinned versions, say so instead of guessing.

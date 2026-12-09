@@ -1,0 +1,27 @@
+{
+  "_comment": "Presence rotation config for cogs/core.py. Edit freely: 'rotation_interval_seconds' controls how often the bot picks a new status; 'active_category' selects which list under 'categories' is used (the future music cog can switch it to 'voice'/'streaming'). Keep every category non-empty or the bot falls back to defaults.",
+  "rotation_interval_seconds": 60,
+  "active_category": "default",
+  "categories": {
+    "default": [
+      "Cupcakes: proof that good things come in small packages~",
+      "Sorting my manga collection by importance",
+      "Keeping the literature club tidy",
+      "Writing my next poem!",
+      "The best seat in the clubroom is mine, you know"
+    ],
+    "voice": [
+      "Listening in on the club chat...",
+      "Planning a surprise party...",
+      "Recording evidence (for science!)",
+      "Practicing tea-party manners..."
+    ],
+    "streaming": [
+      "Yapping about manga~",
+      "Baking cupcakes live!",
+      "Explaining my plans...",
+      "Sharing literature club news",
+      "Sharing the Joy of Maids"
+    ]
+  }
+}

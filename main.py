@@ -79,10 +79,27 @@ class NatsukiBot(commands.Bot):
                 # exception() logs the full traceback; bot continues degraded.
                 log.exception("Failed to load cog '%s' — continuing without it.", name)
 
+        # Register our app commands with Discord itself as GLOBAL commands only
+        # (project decision: no per-guild copies). Without this step the command tree
+        # stays local to this process and typing "/" shows nothing — decorating a
+        # method with @app_commands.command does NOT publish anything by itself.
+        # NOTE: global commands can take up to ~1 hour to propagate after a change;
+        # that delay is inherent to Discord's API, not something we can force faster.
+        try:
+            await self.tree.sync()
+            log.info("Global slash-command sync requested (may take up to ~1h to appear everywhere).")
+        except Exception:
+            # A failed global sync must not kill the bot; retry on the next boot or via reload.
+            log.exception("Global command sync failed — commands may be missing until Discord is retried.")
+
     async def on_ready(self) -> None:
-        logging.getLogger(__name__).info(
+        log = logging.getLogger(__name__)
+        log.info(
             "Logged in as %s (id=%d); connected to %d guild(s).", self.user, self.user.id, len(self.guilds)
         )
+        # Commands are registered globally only (in setup_hook) on purpose: no per-guild
+        # copy+sync here, so a command change applies everywhere at once. The tradeoff is
+        # Discord's ~1h global propagation delay after changes — the / menu updates by itself.
 
 
 def _no_prefix(message: discord.Message, prefixes: list[str]) -> list[str]:
@@ -104,7 +121,30 @@ async def main() -> None:
         log.critical("DISCORD_TOKEN missing. Copy .env.example to .env and fill it in, then restart.")
         sys.exit(1)  # friendly exit instead of an obscure auth traceback
 
-    await NatsukiBot().start(token)
+    bot = NatsukiBot()
+    try:
+        await bot.start(token)
+    except discord.LoginFailure:
+        # Bad/expired/revoked token in .env. One clear log line beats a raw traceback,
+        # and exiting non-zero lets the caller (PyCharm/scripts) see it failed.
+        log.critical("Invalid DISCORD_TOKEN — check the value in .env and that it belongs to this application.")
+    except discord.PrivilegedIntentsRequired as exc:
+        # Discord closed the gateway connection because privileged intents are not
+        # enabled for this application (e.g. Message Content Intent). Same clean exit,
+        # with instructions instead of a confusing traceback.
+        log.critical(
+            "Privileged intents not enabled in the Developer Portal (shard %s). "
+            "Enable 'Message Content Intent' under Bot -> Privileged Intents, save, then restart.",
+            exc.shard_id,
+        )
+    finally:
+        # Release network resources however startup ended. Without this, an exception
+        # escaping start() leaves the aiohttp connector open and asyncio logs a noisy
+        # "Unclosed connector" error during interpreter shutdown (what you saw earlier).
+        if not bot.is_closed():
+            await bot.close()
+
+    sys.exit(1)  # every handler above logged its own message; just exit non-zero cleanly
 
 
 if __name__ == "__main__":

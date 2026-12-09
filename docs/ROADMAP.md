@@ -12,8 +12,11 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] DEV: .env added with Bot Token included.
 
 ## Phase 1 — Core cog & startup/presence redesign
-- [ ] `cogs/core.py`: ping, cute, about_me, bug_report (see core_suggestions.md)
-- [ ] Config-driven presence rotation + clean startup sequence
+- [x] `cogs/core.py`: ping, cute, about_me, bug_report (see core_suggestions.md); owner-only `/sync` was removed 2026-12-09 in favour of global-only registration (2)
+- [~] Config-driven presence rotation + clean startup sequence (`config/presence.json` implemented; default config file not yet created)
+- [x] Startup slash-command registration fix (2026-12-09): global `tree.sync()` in `setup_hook()` only — per-guild copy+sync removed on purpose so commands live globally; tradeoff is Discord's ~1h propagation after changes. Owner-ID vars documented in `.env.example`
+  - [x] Follow-up (2026-12-09): purged 5 stale guild-scoped command copies left over from the old per-guild scheme (`_tmp_cleanup_guild_cmds.py`, run once; verified zero remain). Restart `main.py` to re-sync globals — expect up to ~1h before `/ping` etc. show in every server's "/" menu
+- [ ] Work on dev tasks inside `/docs/DEV_TASKS.md`
 
 ## Phase 2 — Data & permissions layer
 - [ ] Blacklist store migrated from longterm_lists.json (one-time forward migration script)
