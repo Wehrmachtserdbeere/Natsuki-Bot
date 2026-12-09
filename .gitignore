@@ -1,0 +1,15 @@
+# Secrets — never commit (project rule; .env is loaded at startup)
+.env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+
+# Logs written by main.py's RotatingFileHandler
+logs/
+
+# Virtual environments & editor state
+.venv/
+venv/
+.idea/
+.vscode/

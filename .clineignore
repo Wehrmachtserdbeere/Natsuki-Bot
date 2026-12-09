@@ -1,0 +1,9 @@
+# Patterns Cline should not read or search (gitignore-style):
+.env
+logs/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/

@@ -1,0 +1,6 @@
+# Pinned per docs/PROJECT_BRIEF.md. Add other packages only when a specific cog
+# needs them (e.g. aiohttp in Phase 7 booru cogs). Stdlib modules (asyncio, json,
+# pathlib, ...) are never listed here — the old file got this wrong.
+discord.py[voice]==2.7.1
+python-dotenv
+yt-dlp
