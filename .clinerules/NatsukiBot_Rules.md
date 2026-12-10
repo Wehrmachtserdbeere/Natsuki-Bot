@@ -12,6 +12,7 @@ update `ROADMAP.md` when a task is finished.
 - Use discord.py 2.x APIs only (async `setup`, `await bot.load_extension`,
   app commands/slash commands). Never use 1.x patterns.
 - If unsure an API exists in the pinned versions, say so instead of guessing.
+- Ignore the ./venv/ folder when searching directories unless necessary.
 
 ## Cross-platform rules (Windows + Termux)
 - Use `pathlib.Path` for all paths; never hardcode `C:\` or `/` separators.
@@ -34,6 +35,9 @@ update `ROADMAP.md` when a task is finished.
 - Handle errors gracefully: user-friendly Discord messages plus logging.
   Do not let the bot crash on bad input.
 - Use type hints and small, single-purpose functions.
+- Messages usually are set to `ephemeral = False`, which is the default
+  when the definition is left out. Only add `ephemeral = True` when the
+  DEV specifies it should be ephemeral.
 
 ## Working with the user
 - The user is learning. When adding or changing a cog, briefly explain how
@@ -43,7 +47,7 @@ update `ROADMAP.md` when a task is finished.
 - Don't change files unrelated to the current task.
 
 ## Special rule: Natsuki
-References to Natsuki (also ナツキ, 菜月, 娜月, ناتسوكي), invoking her, or
+References to Natsuki (also ナツキ, 菜月, ناتسوكي), invoking her, or
 anything directly tied to her must be treated with the utmost respect and
 reverence. In practice: user-facing text, command names, comments and
 responses about her are respectful and dignified, and never joking,

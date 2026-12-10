@@ -9,10 +9,10 @@ Beginner tour of how this file fits together:
   ``Core`` to the running bot. From then on, every method marked with
   ``@app_commands.command`` becomes a slash command automatically.
 
-- Commands here: ``/ping`` (health check), ``/cute``, ``/about_me`` and
-  ``/bug_report`` (modal form → DMs the maintainer). Slash commands are
-  registered globally only by main.py; propagation takes up to ~1 hour after
-  a change, which is Discord's documented behaviour.
+- Commands here: ``/ping`` (health check), ``/cute``, ``/about_me``,
+  ``/version`` and ``/bug_report`` (modal form → DMs the maintainer). Slash
+  commands are registered globally only by main.py; propagation takes up to
+  ~1 hour after a change, which is Discord's documented behaviour.
 
 - Presence is *config-driven* instead of a hard-coded rotation: on startup the
   cog reads ``config/presence.json``, validates it (bad input falls back to
@@ -28,14 +28,23 @@ Beginner tour of how this file fits together:
 from __future__ import annotations
 
 import asyncio
+import importlib
 import logging
 import os
+import platform
 import random
+import re
+import shutil
+import subprocess
+import sys
 import time  # used in /ping for interaction round-trip timing (time.time())
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version as _dist_version
 from pathlib import Path
 
-import discord
+# Directly used by /about_bot's short-timeout PyPI lookup; also a discord.py[voice] dependency.
+import aiohttp
+import discord  # bare module alias — the cog body uses discord.X (Embed, Color, Interaction, ui.Modal...)
 from discord import app_commands
 from discord.ext import commands
 
@@ -61,14 +70,17 @@ DEFAULT_PRESENCE: dict[str, object] = {
     },
 }
 
-# Wholesome one-liners for /cute. Edit freely — keep every line respectful and
-# dignified toward Natsuki, per the project rules (docs/PROJECT_BRIEF.md).
-CUTE_LINES: list[str] = [
-    "Cupcakes: proof that good things come in small packages~",
-    "Reading manga under the desk is a time-honored tradition.",
-    "The clubroom's tea selection is... surprisingly excellent today.",
-    "A poem a day keeps the lonely thoughts away!",
-    "If you ever need help, the literature club is always open~",
+# Wholesome one-liners for /cute, shown at random. Per docs/DEV_TASKS.md this
+# command is a tsundere denial: invoking it is equivalent to telling Natsuki she's
+# cute, so the reply must NEVER be affirmative — it always denies being called
+# cute, in her playful character voice (docs/PROJECT_BRIEF.md). Keep every line
+# respectful and dignified toward Natsuki; edit freely.
+TSUNDERE_DENIALS: list[str] = [
+    "I'm NOT cute!!!",
+    "C-c-cute?! Who said that?!",
+    "D-don't get the wrong idea... I'm not cute at all!",
+    "N-not that! A-and why would you think that...",
+    "Y-you're just misunderstanding me...",
 ]
 
 # How long a user must wait between /bug_report submissions (seconds).
@@ -155,6 +167,51 @@ class BugReportModal(discord.ui.Modal):
             message = "Thanks — your report was logged, but delivery to the maintainer failed for now."
 
         await interaction.response.send_message(message, ephemeral=True)
+
+
+# ----------------------------------------------------------------- about_bot helpers
+
+# Fallback author credit shown by /about_bot when BOT_AUTHOR is not set in .env.
+DEFAULT_AUTHOR_NAME = "Strawberry Mk.VI"
+
+# Upper bound for the PyPI freshness lookups; a slow network must never hang the command.
+PYPI_TIMEOUT_SECONDS = 4.0
+
+
+def _version_key(version_text: str) -> tuple[int, ...]:
+    """Turn '2.7.1' into (2, 7, 1) so versions can be compared with plain ``<``/``>=``."""
+    return tuple(int(part) for part in re.findall(r"\d+", version_text)[:3])
+
+
+def _installed_version(distribution: str) -> str | None:
+    """Installed version of a pip package per its metadata, or None if unknown."""
+    try:
+        return importlib.metadata.version(distribution)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def _ffmpeg_version() -> str | None:
+    """Best-effort ffmpeg version string from ``ffmpeg -version`` (None if unusable)."""
+    try:
+        completed = subprocess.run(
+            ["ffmpeg", "-version"], capture_output=True, text=True, check=False, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"(\d+\.\d+(?:\.\d+)?)", completed.stdout)
+    return match.group(1) if match else None
+
+
+async def _pypi_latest(session: aiohttp.ClientSession, distribution: str) -> str | None:
+    """Latest release version of *distribution* on PyPI (None if not found)."""
+    async with session.get(f"https://pypi.org/pypi/{distribution}/json") as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json()
+    info = data.get("info") or {}
+    version = info.get("version")
+    return str(version) if version else None
 
 
 class Core(commands.Cog):
@@ -315,23 +372,20 @@ class Core(commands.Cog):
             ),
             color=discord.Color.blurple(),
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed)
 
-    @app_commands.command(name="cute", description="Get a wholesome one-liner about Natsuki~")
+    @app_commands.command(name="cute", description="Do NOT call me cute!!")
     async def cute(self, interaction: discord.Interaction) -> None:
-        """Pick one line at random and show it in an embed."""
-        # random.choice never fails here because CUTE_LINES is non-empty; the
-        # guard below exists only so a future edit can't accidentally empty it.
-        if not CUTE_LINES:
-            await interaction.response.send_message("The cupcake vault is temporarily empty... 🧁", ephemeral=True)
+        """Tsundere denial per docs/DEV_TASKS.md: invoking /cute is equivalent to
+        telling Natsuki she's cute, so the reply always denies it — one line from
+        ``TSUNDERE_DENIALS`` at random, never anything else.
+        """
+        # TSUNDERE_DENIALS must stay non-empty; this guard only exists so a future
+        # edit can't accidentally empty the list and crash on random.choice().
+        if not TSUNDERE_DENIALS:
+            await interaction.response.send_message("...I'm not cute!!")
             return
-
-        embed = discord.Embed(
-            description=random.choice(CUTE_LINES),
-            color=discord.Color.pink(),
-        )
-        embed.set_footer(text="From the literature club~")
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(content=random.choice(TSUNDERE_DENIALS))
 
     @app_commands.command(name="about_me", description="Who is Natsuki?")
     async def about_me(self, interaction: discord.Interaction) -> None:
@@ -350,7 +404,83 @@ class Core(commands.Cog):
             value="ナツキ · 菜月 · ناتسوكي",  # respectful name variants per project rules
             inline=False,
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        # Gentle nudge toward the right command (docs/DEV_TASKS.md): /about_bot is
+        # about the bot itself, so a typo here should point users to it.
+        embed.set_footer(text="Looking for info about the bot? Try /about_bot")
+        await interaction.response.send_message(embed=embed)
+
+    @app_commands.command(name="about_bot", description="Show the bot, its author and runtime info.")
+    async def about_bot(self, interaction: discord.Interaction) -> None:
+        """Self-description per docs/DEV_TASKS.md: author credit from .env (BOT_AUTHOR),
+        every relevant module's installed version — flagged ``(outdated)`` when PyPI has a
+        newer release and ``(unknown)`` when we can't determine it — plus the support
+        server link.
+
+        Local versions are always known offline; the network lookups only add freshness
+        flags, run in parallel under one short timeout, and any failure degrades to plain
+        unflagged versions instead of erroring out.
+        """
+        # 1) Versions we can read locally without touching the network.
+        local_versions: dict[str, str | None] = {
+            "Python": sys.version.split()[0],  # the running interpreter is always known
+            "discord.py": _installed_version("discord.py"),
+            "yt-dlp": _installed_version("yt-dlp"),
+        }
+
+        # 2) Freshness flags from PyPI (pip packages only — ffmpeg has no registry entry,
+        #    so we simply report its installed version or "unknown").
+        latest: dict[str, str] = {}
+        try:
+            async with asyncio.timeout(PYPI_TIMEOUT_SECONDS):
+                async with aiohttp.ClientSession() as session:
+                    results = await asyncio.gather(
+                        _pypi_latest(session, "discord.py"),
+                        _pypi_latest(session, "yt-dlp"),
+                        return_exceptions=True,  # one failed lookup shouldn't sink the other
+                    )
+            for name, result in zip(("discord.py", "yt-dlp"), results):
+                if isinstance(result, BaseException) or not result:
+                    continue  # lookup failed → show plain local version without a flag
+                latest[name] = str(result)
+        except TimeoutError:
+            pass  # slow network — fall back to unflagged versions
+
+        # ffmpeg's -version call is blocking subprocess work → keep it off the event loop.
+        ffmpeg_version = await asyncio.to_thread(_ffmpeg_version)
+
+        def version_line(name: str, installed: str | None) -> str:
+            if not installed:
+                return f"{name}: unknown"  # nothing we could determine — be honest
+            flag = " (outdated)" if latest.get(name) and _version_key(installed) < _version_key(latest[name]) else ""
+            return f"{name}: {installed}{flag}"
+
+        version_lines = [version_line("Python", local_versions["Python"]),
+                         version_line("discord.py", local_versions["discord.py"]),
+                         version_line("yt-dlp", local_versions["yt-dlp"]),
+                         f"ffmpeg: {ffmpeg_version or 'unknown'}"]  # no registry check exists for ffmpeg
+
+        # 3) Author credit from settings (.env); fall back to the default name.
+        author = os.getenv("BOT_AUTHOR", "").strip() or DEFAULT_AUTHOR_NAME
+
+        # 4) Support server link from .env (accepts a full URL or a bare invite code).
+        support_raw = os.getenv("SUPPORT_SERVER_INVITE", "").strip()
+        if not support_raw:
+            support_value = "*Not configured — set SUPPORT_SERVER_INVITE in .env*"
+        elif support_raw.startswith(("http://", "https://")):
+            support_value = f"[Join the support server]({support_raw})"
+        else:
+            # Bare invite code (e.g. 'natsuki') → build a clickable discord.gg link,
+            # since linking to the raw code alone would not resolve anywhere.
+            support_value = f"[Join the support server](https://discord.gg/{support_raw})"
+
+        embed = discord.Embed(
+            title="NatsukiBot",
+            description=f"**v{__version__}** · by {author}",
+            color=discord.Color.pink(),
+        )
+        embed.add_field(name="Bot Quick Info", value="\n".join(version_lines), inline=False)
+        embed.add_field(name="Support Server", value=support_value, inline=False)
+        await interaction.response.send_message(embed=embed)
 
     @app_commands.command(name="bug_report", description="Send a bug report to the maintainer.")
     @app_commands.checks.cooldown(1, BUG_REPORT_COOLDOWN_SECONDS, key=lambda i: (i.user.id))
@@ -368,6 +498,35 @@ class Core(commands.Cog):
             await interaction.followup.send(
                 "Couldn't open the report form here — please try again in a server channel.", ephemeral=True
             )
+
+    @app_commands.command(name="version", description="Show the bot version and runtime info.")
+    async def version(self, interaction: discord.Interaction) -> None:
+        """Report versions of everything that matters when debugging.
+
+        Three sources, each with its own failure mode:
+          - ``utils.version.__version__`` — this rewrite's semantic version;
+          - ``importlib.metadata`` — the installed *discord.py* distribution version (works even for nightlies); falls back to the module attribute if dist-info is missing.
+          - ``sys.version`` / ``platform.platform()`` — plain interpreter and OS info.
+        """
+        try:
+            discord_py_version = _dist_version("discord.py")
+        except PackageNotFoundError:
+            discord_py_version = getattr(discord, "__version__", "unknown")
+
+        embed = discord.Embed(
+            title="Bot version info",
+            description=(
+                f"**NatsukiBot v3:** {__version__}\n"
+                f"**discord.py:** {discord_py_version}"
+            ),
+            color=discord.Color.blurple(),
+        )
+        embed.add_field(
+            name="Runtime",
+            value=f"Python {sys.version.split()[0]} on {platform.platform()}",
+            inline=False,
+        )
+        await interaction.response.send_message(embed=embed)
 
 
 async def setup(bot: commands.Bot) -> None:

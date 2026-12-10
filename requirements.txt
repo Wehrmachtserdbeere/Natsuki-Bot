@@ -4,3 +4,5 @@
 discord.py[voice]==2.7.1
 python-dotenv
 yt-dlp
+# Used by cogs/core.py (/about_bot) to check whether pinned packages have newer releases on PyPI.
+aiohttp==3.14.0
