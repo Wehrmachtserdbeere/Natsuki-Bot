@@ -22,33 +22,40 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done
   - [x] `/about_bot`: embed (version from `utils/version.py`, author credit, Python/discord.py/yt-dlp/ffmpeg versions with freshness flags via short-timeout PyPI lookup), support server link from `.env` (`SUPPORT_SERVER_INVITE`)
     - [x] Final per user feedback (2026-12-09): author name read from settings — `BOT_AUTHOR` env var, default "Strawberry Mk.VI"; no stored baseline versions of any kind; each version line shows the installed value and appends only `(outdated)` when PyPI has a newer release or `(unknown)` when it can't be determined (ffmpeg: version string or `unknown`, never flagged since there is no registry check for it); added `aiohttp` to requirements for the lookups
   - [x] `/about_me`: added typo hint pointing to `/about_bot`
+  - [x] DEV ONLY: Test newly implemented commands
 
 
 ## Phase 2 — Data & permissions layer
 - [ ] Blacklist store migrated from longterm_lists.json (one-time forward migration script)
 - [ ] `utils/checks.py`: @not_blacklisted, @true_natsuki, @nsfw_channel decorators
 - [ ] `cogs/blacklist.py`: blacklist_add/remove/list with True Natsukian gate
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 3 — Fun cogs
 - [ ] oracle/oracle_ger shared prompt builder + input validation
 - [ ] draw (URL fetch w/ timeout), roll (clamped params)
-- [ ] neet_ai moved to fun cog with rate limiting
+- [ ] neet_ai moved to fun cog
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 4 — Media & conversion
 - [ ] `cogs/convertor.py`: WEBM/MOV -> MP4 under 9.5 MB, bitrate from ffprobe duration (see webm_converter_suggestions.md)
 - [ ] All subprocess work via asyncio.create_subprocess_exec
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 5 — Music cog
 - [ ] /music slash group per approved proposal
 - [ ] Per-guild queue state, yt-dlp streaming, cleanup after every track
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 6 — Links & moderation listeners
 - [ ] `cogs/links.py`: config-driven rewrites + admin /links add/remove/list
 - [ ] Reaction auto-delete logic ported into its own listener module
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 7 — Booru cogs (optimized)
 - [ ] Shared async fetch/sanitize utility, one NSFW-gate decorator for all four boards
 - [ ] Card embed command rewrite
+- [ ] DEV ONLY: Test newly implemented commands
 
 ## Phase 8 — Polish & verification
 - [ ] Testing cog (embedtest/test_error, owner-only), final code pass

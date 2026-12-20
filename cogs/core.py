@@ -75,12 +75,11 @@ DEFAULT_PRESENCE: dict[str, object] = {
 # cute, so the reply must NEVER be affirmative — it always denies being called
 # cute, in her playful character voice (docs/PROJECT_BRIEF.md). Keep every line
 # respectful and dignified toward Natsuki; edit freely.
+#
+# DEV COMMENT: Don't add to these. Only the dev may add to this.
 TSUNDERE_DENIALS: list[str] = [
     "I'm NOT cute!!!",
-    "C-c-cute?! Who said that?!",
-    "D-don't get the wrong idea... I'm not cute at all!",
-    "N-not that! A-and why would you think that...",
-    "Y-you're just misunderstanding me...",
+    "S-shut up! I'm NOT cute!"
 ]
 
 # How long a user must wait between /bug_report submissions (seconds).
@@ -320,7 +319,7 @@ class Core(commands.Cog):
                     await self.bot.change_presence(
                         activity=discord.SteamStreamingActivity(
                             name=activity_text,
-                            url="https://twitch.tv/natsuki",  # placeholder stream URL — edit freely
+                            url="https://www.youtube.com/watch?v=NB5r-P7nt9A",  # Edit Freely
                         )
                     )
                 else:
@@ -350,6 +349,7 @@ class Core(commands.Cog):
 
     # ------------------------------------------------------------- commands
 
+    # [X] Works
     @app_commands.command(name="ping", description="Check how fast the bot is responding.")
     async def ping(self, interaction: discord.Interaction) -> None:
         """Report two honest latency figures for the current response."""
@@ -374,6 +374,7 @@ class Core(commands.Cog):
         )
         await interaction.response.send_message(embed=embed)
 
+    # [X] Works
     @app_commands.command(name="cute", description="Do NOT call me cute!!")
     async def cute(self, interaction: discord.Interaction) -> None:
         """Tsundere denial per docs/DEV_TASKS.md: invoking /cute is equivalent to
@@ -387,6 +388,7 @@ class Core(commands.Cog):
             return
         await interaction.response.send_message(content=random.choice(TSUNDERE_DENIALS))
 
+    # [X] Works
     @app_commands.command(name="about_me", description="Who is Natsuki?")
     async def about_me(self, interaction: discord.Interaction) -> None:
         """Show a respectful 'about' card for Natsuki (name variants per project rules)."""
@@ -401,7 +403,7 @@ class Core(commands.Cog):
         )
         embed.add_field(
             name="Also known as",
-            value="ナツキ · 菜月 · ناتسوكي",  # respectful name variants per project rules
+            value="ナツキ · 菜月 · ناتسوكي",
             inline=False,
         )
         # Gentle nudge toward the right command (docs/DEV_TASKS.md): /about_bot is
@@ -409,6 +411,7 @@ class Core(commands.Cog):
         embed.set_footer(text="Looking for info about the bot? Try /about_bot")
         await interaction.response.send_message(embed=embed)
 
+    # [X] Works
     @app_commands.command(name="about_bot", description="Show the bot, its author and runtime info.")
     async def about_bot(self, interaction: discord.Interaction) -> None:
         """Self-description per docs/DEV_TASKS.md: author credit from .env (BOT_AUTHOR),
@@ -482,6 +485,7 @@ class Core(commands.Cog):
         embed.add_field(name="Support Server", value=support_value, inline=False)
         await interaction.response.send_message(embed=embed)
 
+    # [X] Works
     @app_commands.command(name="bug_report", description="Send a bug report to the maintainer.")
     @app_commands.checks.cooldown(1, BUG_REPORT_COOLDOWN_SECONDS, key=lambda i: (i.user.id))
     async def bug_report(self, interaction: discord.Interaction) -> None:
@@ -499,6 +503,7 @@ class Core(commands.Cog):
                 "Couldn't open the report form here — please try again in a server channel.", ephemeral=True
             )
 
+    # [X] Works
     @app_commands.command(name="version", description="Show the bot version and runtime info.")
     async def version(self, interaction: discord.Interaction) -> None:
         """Report versions of everything that matters when debugging.
