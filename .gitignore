@@ -1,6 +1,9 @@
 # Secrets — never commit (project rule; .env is loaded at startup)
 .env
 
+# Media outputs from the converter cog (Phase 5+); too large for git anyway
+*.mp4
+
 # Python artifacts
 __pycache__/
 *.py[cod]
@@ -13,3 +16,6 @@ logs/
 venv/
 .idea/
 .vscode/
+
+# Unneeded or per-user configs
+userconfig/

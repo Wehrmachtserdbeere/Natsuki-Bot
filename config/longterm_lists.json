@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "true_natsukians": [],
+  "blacklist": [
+    {
+      "username": "Lawliet",
+      "uid": 368521195940741122,
+      "reason": "Test"
+    }
+  ],
+  "whitelist": []
+}

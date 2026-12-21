@@ -25,6 +25,12 @@ from logging.handlers import RotatingFileHandler
 # This is supposed to fail loudly.
 from dotenv import load_dotenv
 
+# Phase 2 long-term lists (blacklist / whitelist / true Natsukians). Importing the store
+# singleton here and calling get_store() inside setup_hook() eagerly validates that
+# config/longterm_lists.json parses, so a corrupt file is logged once at startup instead
+# of silently degrading every blacklist check later.
+from utils.lists_store import DEFAULT_PATH, get_store
+
 ROOT_DIR = Path(__file__).resolve().parent
 LOG_FILE = ROOT_DIR / "logs" / "bot.log"
 COGS_DIR = ROOT_DIR / "cogs"
@@ -71,6 +77,16 @@ class NatsukiBot(commands.Bot):
     async def setup_hook(self) -> None:
         """Load every discovered cog; a single failure must not stop the others."""
         log = logging.getLogger(__name__)
+
+        # Phase 2: touch the long-term-lists store once at startup so a corrupt or
+        # unreadable config/longterm_lists.json is reported immediately (JsonStore logs
+        # and falls back to safe defaults rather than crashing). Cheap — it's cached.
+        try:
+            get_store(DEFAULT_PATH)
+            log.info("Long-term lists store ready (%s).", DEFAULT_PATH)
+        except Exception:
+            log.exception("Failed to initialise the long-term lists store.")
+
         for name in discover_cogs():
             try:
                 await self.load_extension(f"cogs.{name}")
