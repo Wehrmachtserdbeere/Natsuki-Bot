@@ -36,7 +36,8 @@ Detailed plan: `docs/PHASE_2_PLAN.md` (approved 2026-12-20 — source of truth f
 - [x] `utils/lists_store.py` + `utils/checks.py`: @not_blacklisted, @true_natsuki_only decorators (@nsfw_channel deferred to a later phase per approved decision — no NSFW content exists yet; see PHASE_2_PLAN.md §8)
   - Typed frozen dataclasses (`LongTermLists`, `BlacklistEntry`), schema versioning, int-ID normalisation, duplicate-append regression guard fixed, module singleton + test seam (`set_store_path`)
 - [x] `cogs/blacklist.py`: blacklist_add/remove/list with True Natsukian gate (legacy owner/bot/whitelist guards preserved)
-- [ ] DEV ONLY: Test newly implemented commands (full instructions in the `DEV ONLY` section at the bottom)
+  - [x] `/blacklist_list` reworked into a red 🚫 embed paginated by ◀ Previous / Next ▶ buttons (`discord.ui.View`, no `page` argument; entries snapshotted at command time; buttons disable at first/last page; view times out after 5 min and late clicks are logged instead of crashing)
+- [x] DEV ONLY: Test newly implemented commands (full instructions in the `DEV ONLY` section at the bottom)
 
 ## Phase 3 — Fun cogs
 - [ ] oracle/oracle_ger shared prompt builder + input validation
@@ -71,34 +72,4 @@ Detailed plan: `docs/PHASE_2_PLAN.md` (approved 2026-12-20 — source of truth f
 - [ ] Mark ROADMAP done; tag v3.0.0
 
 ## DEV ONLY — Tasks for you to do manually on Discord
-
-### Phase 2 — Test the new commands (blacklist cog)
-
-**Prerequisites**
-
-- `.env` filled in (`BOT_TOKEN`, `OWNER_ID`, …) and the bot running: `python main.py`
-- The startup log should show `Long-term lists store ready (...)` and a line loading `cogs.blacklist`.
-  If it says the store failed to initialise, fix that first — every blacklist check depends on it.
-- Blacklists are already migrated from the legacy file into `config/longterm_lists.json`
-  (1 true Natsukian, 2 blacklist entries). Note: the migration only ran against a dev copy of the
-  data; if the real bot ever used different IDs, re-check those two lists.
-- `/blacklist` commands are global: after first login they can take up to ~1 h to appear in every
-  server's "/" menu (same propagation as Phase 1).
-
-**Test matrix** — each row is one live check; tick the box when it passes.
-
-| # | What you do | Expected result |
-|---|------------|-----------------|
-| 1 | `/blacklist add` with no ID argument | Ephemeral usage error naming the command and its arguments — not a crash |
-| 2 | `/blacklist add <an ordinary user ID>` from a non-Natsukian account | "Only Natsuki can do this." (permission denied) |
-| 3 | `/blacklist add <an ordinary user ID>` as an owner | Entry appended to `longterm_lists.json` → `"blacklisted"`, with reason/added-by metadata; success reply names the user and lists current total |
-| 4 | Try to add someone who is already blacklisted | Rejected — no duplicate entries are written (regression guard) |
-| 5 | `/blacklist remove <that ID>` as owner | Entry removed from the JSON file; removal confirmed with the count afterwards |
-| 6 | Remove someone who isn't on any list | Friendly "not on the list" message, nothing changes |
-| 7 | `/blacklist list` as owner | Shows both true Natsukians and blacklist entries (IDs, reasons where present) |
-| 8 | A blacklisted user tries any other command that is gated | Command blocked with a polite message; they cannot use the bot's features |
-| 9 | Restart the bot (`Ctrl+C`, then `python main.py` again) | Startup log confirms the store loaded; `/blacklist list` still shows your entries — nothing was lost on reload |
-
-When all rows pass, tick `- [ ] DEV ONLY: Test newly implemented commands` under **Phase 2** and
-commit. Any mismatch (wrong message, entry missing after restart, command not found) should be
-reported back so the cog can be fixed before Phase 3 starts.
+Currently empty.

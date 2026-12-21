@@ -25,15 +25,20 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.lists_store import get_store
+from utils.lists_store import BlacklistEntry, get_store
 from utils.owner import get_owner_id
 
 logger = logging.getLogger(__name__)
 
-# How many blacklist entries to show per page of /blacklist_list. Five keeps each reply
-# short enough for Discord's 2000-character limit even with long reasons; a user can walk
-# backwards/forwards with the page argument if there are more entries than fit on one page.
+# How many blacklist entries to show per page of /blacklist_list. Five keeps each embed
+# scannable at a glance; longer lists are browsed with the ◀ Previous / Next ▶ buttons on
+# the BlacklistPagesView below (no `page` argument — Discord components handle paging).
 _ENTRIES_PER_PAGE = 5
+
+# How long the pager buttons stay clickable. The library default is only 120 s, which is
+# easy to blow past while reading a list; after this timeout Discord auto-disables the
+# view and any late click fails (handled gracefully in _go_to).
+_BUTTON_TIMEOUT_SECONDS = 300
 
 
 def _only_bot_owner() -> app_commands.Check[discord.Interaction]:
@@ -45,7 +50,7 @@ def _only_bot_owner() -> app_commands.Check[discord.Interaction]:
             # Friendly denial (same style as utils.checks.not_blacklisted): tell the user
             # plainly instead of leaving them wondering why nothing happened.
             await interaction.response.send_message(
-                "🔒 Only the bot's DEV may manage the blacklist.", ephemeral=True
+                "Only the bot's DEV may manage the blacklist.", ephemeral=True
             )
             return False
         return True
@@ -53,16 +58,75 @@ def _only_bot_owner() -> app_commands.Check[discord.Interaction]:
     return app_commands.check(predicate)
 
 
+def _format_entry(index: int, entry: BlacklistEntry) -> str:
+    """One numbered line of the /blacklist_list embed description."""
+    # username is stored but optional (legacy entries may not have one), so it only shows
+    # up when present; <@uid> renders as a clickable user link inside embed descriptions.
+    who = f"**{entry.username}** " if entry.username else ""
+    return f"{index}. {who}<@{entry.uid}> — {entry.reason or '(no reason given)'}"
+
+
+def _build_list_embed(entries: list[BlacklistEntry], page: int, total_pages: int) -> discord.Embed:
+    """Build the red 🚫 embed showing one page of blacklist entries."""
+    start = (page - 1) * _ENTRIES_PER_PAGE
+    chunk = entries[start : start + _ENTRIES_PER_PAGE]
+    lines = [_format_entry(start + i + 1, entry) for i, entry in enumerate(chunk)]
+
+    noun = "entry" if len(entries) == 1 else "entries"
+    return discord.Embed(
+        title="Blacklist",
+        description="\n".join(lines),
+        color=discord.Color.red(),  # same red family as core.py's error/report embeds
+    ).set_footer(text=f"Page {page}/{total_pages} · {len(entries)} {noun} total")
+
+
+class BlacklistPagesView(discord.ui.View):
+    """◀ / ▶ pager for the /blacklist_list embed.
+
+    The entry list is snapshotted when the command runs, so paging stays consistent even
+    if someone edits the blacklist mid-browse — a deliberate tradeoff over re-reading the
+    store on every click (the cached store would make that cheap too, but then page 2 of a
+    stale view could show entries nobody asked for).
+    """
+
+    def __init__(self, entries: list[BlacklistEntry]) -> None:
+        super().__init__(timeout=_BUTTON_TIMEOUT_SECONDS)
+        self._entries = entries  # snapshot at command time (deterministic pagination)
+        self.page = 1
+        # ceil division without math.ceil; max(1, ...) keeps "Page 1/1" sane for one page.
+        self.total_pages = max(1, -(-len(entries) // _ENTRIES_PER_PAGE))
+        self._refresh_buttons()
+
+    def _refresh_buttons(self) -> None:
+        """Disable whichever edge button would leave the valid page range."""
+        self.previous_button.disabled = self.page <= 1
+        self.next_button.disabled = self.page >= self.total_pages
+
+    async def _go_to(self, interaction: discord.Interaction, new_page: int) -> None:
+        # Clamp defensively even though buttons are disabled at both ends.
+        self.page = max(1, min(new_page, self.total_pages))
+        try:
+            await interaction.response.edit_message(
+                embed=_build_list_embed(self._entries, self.page, self.total_pages), view=self
+            )
+        except discord.HTTPException as exc:
+            # Interaction expired (user clicked after the timeout) — nothing to fix, just log.
+            logger.warning("Blacklist pager could not update the message: %s", exc)
+
+    @discord.ui.button(label="◀ Previous", style=discord.ButtonStyle.secondary)
+    async def previous_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._go_to(interaction, self.page - 1)
+
+    @discord.ui.button(label="Next ▶", style=discord.ButtonStyle.primary)
+    async def next_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await self._go_to(interaction, self.page + 1)
+
+
 class BlacklistCog(commands.Cog):
     """Slash commands for managing config/longterm_lists.json's blacklist."""
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot  # kept for symmetry with other cogs; unused so far.
-
-    @staticmethod
-    def _format_entry(index: int, uid: int, reason: str | None) -> str:
-        """One numbered line of /blacklist_list output."""
-        return f"{index:>2}. <@{uid}> — {reason or '(no reason given)'}"
 
     @app_commands.command(name="blacklist_add", description="Add a user to the bot-wide blacklist.")
     @app_commands.describe(
@@ -77,7 +141,7 @@ class BlacklistCog(commands.Cog):
         if store.is_blacklisted(user.id):
             # Idempotent no-op with a clear message beats silently "succeeding" twice.
             await interaction.response.send_message(
-                f"⚠️ {user} is already on the blacklist.", ephemeral=True
+                f"{user} is already on the blacklist.", ephemeral=True
             )
             return
 
@@ -86,7 +150,7 @@ class BlacklistCog(commands.Cog):
         logger.info("Blacklisted %s (%s) by owner; reason=%r", user, user.id, clean_reason)
         suffix = f"\nReason: {clean_reason}" if clean_reason else ""
         await interaction.response.send_message(
-            f"🚫 Blacklisted **{user}** (`{user.id}`).{suffix}", ephemeral=True
+            f"Blacklisted **{user}** (`{user.id}`).{suffix}", ephemeral=True
         )
 
     @app_commands.command(name="blacklist_remove", description="Remove a user from the blacklist.")
@@ -98,35 +162,33 @@ class BlacklistCog(commands.Cog):
         previous_reason = store.get_reason(user.id)
 
         if not store.remove_from_blacklist(user.id):
-            await interaction.response.send_message(f"⚠️ {user} is not on the blacklist.", ephemeral=True)
+            await interaction.response.send_message(f"{user} is not on the blacklist.", ephemeral=True)
             return
 
         logger.info("Unblacklisted %s (%s); had reason=%r", user, user.id, previous_reason)
         suffix = f"\nReason they had: {previous_reason}" if previous_reason else ""
         await interaction.response.send_message(
-            f"✅ Removed **{user}** (`{user.id}`) from the blacklist.{suffix}", ephemeral=True
+            f"Removed **{user}** (`{user.id}`) from the blacklist.{suffix}", ephemeral=True
         )
 
     @app_commands.command(name="blacklist_list", description="List every blacklisted user (paginated).")
-    @app_commands.describe(page="Page number to view (default 1).")
     @_only_bot_owner()
-    async def blacklist_list(self, interaction: discord.Interaction, page: int = 1) -> None:
+    async def blacklist_list(self, interaction: discord.Interaction) -> None:
         entries = get_store().load().blacklist
 
         if not entries:
-            await interaction.response.send_message("✅ The blacklist is empty.", ephemeral=True)
+            await interaction.response.send_message(
+                embed=discord.Embed(description="The blacklist is empty.", color=discord.Color.green()),
+                ephemeral=True,
+            )
             return
 
-        total_pages = (len(entries) + _ENTRIES_PER_PAGE - 1) // _ENTRIES_PER_PAGE
-        # Clamp instead of erroring so a typo'd page number just shows the nearest valid one.
-        page = max(1, min(page, total_pages))
-        start = (page - 1) * _ENTRIES_PER_PAGE
-        chunk = entries[start : start + _ENTRIES_PER_PAGE]
-
-        lines = [self._format_entry(start + i + 1, e.uid, e.reason) for i, e in enumerate(chunk)]
-        noun = "entry" if len(entries) == 1 else "entries"
-        header = f"🚫 Blacklist — page {page}/{total_pages} ({len(entries)} {noun}):"
-        await interaction.response.send_message(header + "\n" + "\n".join(lines), ephemeral=True)
+        # One page of 5 plus a ◀/▶ pager; the view keeps its own entry snapshot so paging
+        # stays stable while the owner browses.
+        view = BlacklistPagesView(entries)
+        await interaction.response.send_message(
+            embed=_build_list_embed(entries, view.page, view.total_pages), view=view, ephemeral=True
+        )
 
 
 async def setup(bot: commands.Bot) -> None:
